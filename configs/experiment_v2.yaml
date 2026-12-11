@@ -1,0 +1,256 @@
+schema_version: 2
+protocol_status: finalized_before_primary_evaluation
+description: "v2 repaired pipeline — group-aware early-stopping MLP, multi-seed, Nadeau-Bengio & McNemar stats, class-balanced ablation, E7/E8, LOCO, metadata perturbation, and degradation re-evaluation"
+
+dataset:
+  release: Paddy Doctor Kaggle competition labeled training split, recovered from mirrors
+  official_byte_equivalence_verified: false
+  csv: recovered/dataset/train.csv
+  csv_sha256: c297173b6d01e6f6d9b38d7cb9c1ae4fba9fe0d8e910118511bd5d618dc602ad
+  images_zip: recovered/dataset/train_images.zip
+  # Re-zipped Windows container SHA-256 (original Linux archive: 85f4570b03e4e5de893f69b4ba729880faf858d297610714c278e5945cd65d97);
+  # all 10,407 JPEG member payloads are verified byte-identical via manifest_sha256 below.
+  images_zip_sha256: 8cf8491b59550813b31412bf2a8ed1cc638172cbe45897ac21f1b66417a83968
+  member_pattern: "{label}/{image_id}"
+  manifest: manifests/dataset_manifest.csv
+  manifest_sha256: eecdee3854f4371be963d6cffb354eb2b5088c3c2e7698e7671ba5c607075299
+  raw_images: 10407
+  retained_images: 10333
+  class_order:
+    - bacterial_leaf_blight
+    - bacterial_leaf_streak
+    - bacterial_panicle_blight
+    - blast
+    - brown_spot
+    - dead_heart
+    - downy_mildew
+    - hispa
+    - normal
+    - tungro
+  prohibited_predictors: [image_id, member, label, sha256, md5, phash, similarity_group, fold]
+
+duplicate_handling:
+  notebook_hash: md5
+  integrity_hash: sha256
+  exact_representative: lexicographically_smallest_image_id
+  conflicting_metadata: stop_and_review
+  phash:
+    grayscale: Pillow L
+    thumbnail_size: [32, 32]
+    resampling: Lanczos
+    dct_type: 2
+    dct_normalization: backward
+    low_frequency_block: [8, 8]
+    include_dc: true
+    bit_rule: strictly_greater_than_full_block_median
+    bit_order: row_major_msb_first
+    bits: 64
+    max_hamming_distance: 6
+    graph: undirected_connected_components_over_retained_images
+
+folds:
+  source: manifests/folds.csv
+  canonical: manifests/folds.csv
+  sha256: 0578525592420c5ec0852fce7848b387bc3290f90fe2d7b7fc282307f04f93d0
+  algorithm: sklearn.model_selection.StratifiedGroupKFold
+  splits: 5
+  ids: [1, 2, 3, 4, 5]
+  shuffle: true
+  seed: 42
+  sort_before_build: image_id_ascending
+
+random_seeds:
+  python: 42
+  numpy: 42
+  torch: 42
+  sklearn_models: 42
+  mlp_seeds: [42, 102, 202, 302, 402]
+
+canonical_images:
+  rgb_conversion: Pillow RGB
+  exif_transpose: false
+  resize_shorter_edge: 256
+  resize_rounding: torchvision_integer_truncation
+  interpolation: bilinear
+  antialias: true
+  center_crop: [256, 256]
+  pixel_format: uint8_srgb
+
+mobilenet:
+  architecture: torchvision.models.mobilenet_v3_small
+  weights: MobileNet_V3_Small_Weights.IMAGENET1K_V1
+  weights_url: https://download.pytorch.org/models/mobilenet_v3_small-047dcff4.pth
+  weights_sha256: 047dcff4addef86ea5bc2eff13c9614dc11f47ab1160d0a71a25e7db994f4e1f
+  weights_cache: .cache/torch/hub/checkpoints/mobilenet_v3_small-047dcff4.pth
+  weights_resize_shorter_edge: 256
+  weights_center_crop: [224, 224]
+  input_scale: [0.0, 1.0]
+  input_mean: [0.485, 0.456, 0.406]
+  input_std: [0.229, 0.224, 0.225]
+  layer: features_then_avgpool_then_flatten
+  dimensions: 576
+  batch_size: 64
+  dtype: float32
+  device: cpu
+  train_encoder: false
+  augmentation: false
+  deterministic_algorithms: true
+
+handcrafted:
+  color_conversion: skimage.color.rgb2hsv
+  hsv_marginal_bins: [16, 8, 8]
+  hsv_range: [0.0, 1.0]
+  histogram_normalization: per_histogram_l1
+  lbp_gray_conversion: Pillow L uint8
+  lbp_method: uniform
+  lbp_radius: 2
+  lbp_points: 16
+  lbp_bins: 18
+  dimensions: 50
+
+preprocessing:
+  fit_scope: outer_training_rows_only
+  order: [visual, age, variety]
+  visual_scaler: StandardScaler
+  handcrafted_scaler: StandardScaler
+  age_imputer: median
+  age_scaler: StandardScaler
+  variety_imputer: most_frequent
+  variety_encoder: OneHotEncoder
+  variety_unknown: ignore
+  variety_drop: null
+  variety_sparse_output: false
+  estimator_input_dtype: float64
+
+models:
+  mlp:
+    estimator: src.train_v2.EarlyStoppingMLP
+    hidden_layer_sizes: [128, 64]
+    activation: relu
+    solver: adam
+    learning_rate_init: 0.001
+    batch_size: 64
+    max_epochs: 500
+    alpha: 0.0001
+    shuffle: true
+    beta_1: 0.9
+    beta_2: 0.999
+    epsilon: 0.00000001
+    early_stopping: true
+    monitor: val_balanced_accuracy
+    tol: 0.0
+    n_iter_no_change: 25
+    validation_fold_holdout: 1
+    lr_scheduler: reduce_on_plateau
+    lr_factor: 0.5
+    lr_patience: 10
+    lr_min: 0.000001
+    class_weighting: none
+    resampling: none
+    tuning: none
+  svm:
+    estimator: sklearn.svm.SVC
+    kernel: rbf
+    C: 1.0
+    gamma: scale
+    probability: false
+    class_weight: null
+    resampling: none
+    tol: 0.001
+    shrinking: true
+    cache_size_mib: 200
+    max_iter: -1
+    tuning: none
+
+experiments:
+  E1: {estimator: mlp, features: [visual], class_weighting: none}
+  E2: {estimator: mlp, features: [age, variety], class_weighting: none}
+  E3: {estimator: mlp, features: [visual, age], class_weighting: none}
+  E4: {estimator: mlp, features: [visual, variety], class_weighting: none}
+  E5: {estimator: mlp, features: [visual, age, variety], class_weighting: none}
+  E6: {estimator: svm, features: [handcrafted]}
+  E1_bal: {estimator: mlp, features: [visual], class_weighting: balanced}
+  E5_bal: {estimator: mlp, features: [visual, age, variety], class_weighting: balanced}
+  E7: {estimator: stacked_logreg, features: [visual, age, variety], base_experiments: [E1, E2]}
+  E8: {estimator: hist_gradient_boosting, features: [visual, age, variety]}
+
+evaluation:
+  primary_metric: balanced_accuracy
+  primary_outcome: mean_paired_outer_fold_difference_percentage_points
+  primary_contrast: {add: [E5], subtract: [E1]}
+  secondary_metrics: [accuracy, macro_f1, macro_precision, per_class_precision, per_class_recall, per_class_f1, class_support, confusion_matrix]
+  secondary_contrasts:
+    age_given_visual: {add: [E3], subtract: [E1]}
+    variety_given_visual: {add: [E4], subtract: [E1]}
+    variety_given_visual_and_age: {add: [E5], subtract: [E3]}
+    age_given_visual_and_variety: {add: [E5], subtract: [E4]}
+    visual_given_metadata: {add: [E5], subtract: [E2]}
+    descriptive_non_additivity: {add: [E5, E1], subtract: [E3, E4]}
+  paired_contrasts:
+    - {add: [E5], subtract: [E1], label: "E5 - E1"}
+    - {add: [E4], subtract: [E1], label: "E4 - E1"}
+    - {add: [E3], subtract: [E1], label: "E3 - E1"}
+    - {add: [E5], subtract: [E4], label: "E5 - E4"}
+    - {add: [E5], subtract: [E3], label: "E5 - E3"}
+    - {add: [E5], subtract: [E2], label: "E5 - E2"}
+  scopes: [individual_outer_fold, arithmetic_fold_mean, pooled_out_of_fold]
+  fold_dispersion: [sample_standard_deviation, minimum, maximum]
+  undefined_precision_if_no_predictions: 0
+  absent_true_class_recall: unavailable
+  significance_tests: true
+  nadeau_bengio: true
+  mcnemar: true
+  mcnemar_correction: continuity
+  confusion_normalization: true_class_row
+
+subgroups:
+  overall_minimum_cultivar_support: 50
+  recall_minimum_cultivar_condition_support: 20
+  report: [support, pooled_accuracy, paired_accuracy_difference, per_condition_recall, paired_recall_difference]
+  paired_models: [E1, E3, E4, E5]
+  across_absent_conditions: no_cultivar_ten_class_balanced_accuracy
+
+degradation:
+  clean_condition: clean
+  stage: after_canonical_crop_before_model_specific_preprocessing
+  darkening_factors: [0.75, 0.50, 0.25]
+  darkening_operation: multiply_each_srgb_uint8_channel
+  gaussian_sigmas_px: [1.0, 2.0, 4.0]
+  gaussian_implementation: scipy.ndimage.gaussian_filter
+  gaussian_axes: [0, 1]
+  gaussian_radius: ceil_3sigma
+  gaussian_kernel_sizes: [7, 13, 25]
+  gaussian_edge_mode: reflect
+  quantization: floor_value_plus_half_then_clip_to_0_255_uint8
+  conditions_independent: true
+  models: [E1, E3, E4, E5, E6, E7]
+  contextual_reference: E2
+  retrain: false
+  confusion_sigma: 4.0
+  reports: [absolute_balanced_accuracy, clean_minus_degraded_drop, E5_minus_E1, change_in_E5_minus_E1]
+
+output:
+  directory: results_v2
+  version_tag: v2
+
+artifacts:
+  feature_cache: results_v2/feature_cache/clean
+  degraded_feature_cache: results_v2/feature_cache/degraded
+  clean_model_output: results_v2/models
+  predictions: results_v2/predictions
+  summaries: results_v2/metrics
+  feature_values_format: row_aligned_float32_npy
+  feature_index_format: csv_with_image_id
+  feature_index_order: canonical_fold_manifest_row_order
+  cache_manifest_format: json
+
+environment:
+  status: validated_on_cpu
+  interpreter: "3.13"
+  venv: .venv
+  dependency_lock: requirements.txt
+  torch_version: 2.7.1+cpu
+  torchvision_version: 0.22.1+cpu
+  sklearn_version: 1.6.1
+  cpu_threads: 8
+  torch_interop_threads: 1

@@ -1,0 +1,54 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+parts/
+var/
+sdist/
+.installed.cfg
+*.egg-info/
+*.egg
+.pytest_cache/
+
+# Virtual environments
+venv/
+ENV/
+env/
+.venv/
+
+# IDE & OS
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Datasets, manifests, binary caches, and archives
+recovered/
+manifests/
+.cache/
+*.zip
+*.npy
+*.npz
+*.pth
+*.pt
+*.jpg
+*.jpeg
+*.png
+
+# Generated results, trained models, notebooks, and manuscripts
+results_v2/
+artifacts/
+notebooks/
+*.tex
+*.pdf

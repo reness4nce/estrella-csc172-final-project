@@ -1,0 +1,37 @@
+# Pinned dependencies for estrella-csc172-final-project (v2)
+# Verified on CPython 3.13, CPU-only PyTorch.
+contourpy==1.4.0
+cycler==0.12.1
+filelock==4.3.3
+fonttools==4.69.1
+fsspec==2026.9.0
+imagehash==4.3.2
+imageio==2.38.2
+jinja2==3.1.6
+joblib==1.5.3
+kiwisolver==1.5.1
+lazy-loader==0.6
+markupsafe==3.0.4
+matplotlib==3.10.1
+mpmath==1.3.0
+networkx==3.7
+numpy==2.2.3
+packaging==26.4
+pandas==2.2.3
+pillow==11.1.0
+pyparsing==3.3.3
+python-dateutil==4.0.0
+pytz==2026.6
+pywavelets==1.1.0
+pyyaml==6.0.3
+scikit-image==0.25.2
+scikit-learn==1.6.1
+scipy==1.15.2
+setuptools==84.2.1
+sympy==1.14.0
+threadpoolctl==3.8.0
+tifffile==2026.11.26
+torch==2.7.1+cpu
+torchvision==0.22.1+cpu
+typing-extensions==4.16.0
+tzdata==2026.6
